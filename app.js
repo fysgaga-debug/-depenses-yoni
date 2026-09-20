@@ -1,70 +1,300 @@
-const APP_KEY='dd_v3_state';
-const SESSION_KEY='dd_v3_session';
-const DEFAULT_PIN='1612';
-const CATS={Courses:'🛒',Repas:'🍽️',Transport:'🚇',Études:'📚',Loisirs:'🎬',Divers:'🧾'};
-const REACTIONS=['🔥','👏','❤️'];
-const fmt=n=>new Intl.NumberFormat('fr-FR',{style:'currency',currency:'EUR'}).format(Number(n||0));
-const safePhone=s=>(s||'').replace(/\D/g,'');
-const today=()=>new Date().toISOString().slice(0,10);
-const ym=d=>`${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}`;
-const monthName=k=>{const [y,m]=k.split('-').map(Number);return new Intl.DateTimeFormat('fr-FR',{month:'long',year:'numeric'}).format(new Date(y,m-1,1));};
-const esc=s=>String(s??'').replace(/[&<>'"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;',"'":'&#39;','"':'&quot;'}[c]));
-function blankState(){return{profiles:{},expenses:[],messages:{},photos:[],reactions:[]}}
-function load(){
-  try{
-    const v3=JSON.parse(localStorage.getItem(APP_KEY)||'null');
-    if(v3)return v3;
-    const old=JSON.parse(localStorage.getItem('dd_v2_state')||'null');
-    if(old){
-      const migrated={...blankState(),profiles:old.profiles||{},expenses:old.expenses||[],messages:old.messages||{}};
-      localStorage.setItem(APP_KEY,JSON.stringify(migrated));
-      return migrated;
-    }
-    return blankState();
-  }catch{return blankState()}
-}
-function save(){localStorage.setItem(APP_KEY,JSON.stringify(state))}
-let state=load();
-let session=JSON.parse(localStorage.getItem(SESSION_KEY)||localStorage.getItem('dd_v2_session')||'null');
-if(session && !localStorage.getItem(SESSION_KEY)) localStorage.setItem(SESSION_KEY,JSON.stringify(session));
-let view='home';
-function me(){return session?state.profiles[session.phone]:null}
-function toast(t){const e=document.createElement('div');e.className='toast';e.textContent=t;document.body.appendChild(e);setTimeout(()=>e.remove(),1800)}
-function persistSession(phone){session={phone};localStorage.setItem(SESSION_KEY,JSON.stringify(session))}
-function logout(){localStorage.removeItem(SESSION_KEY);session=null;app()}
-function app(){if(!session||!me())return renderLogin();if(me().mustChangePin)return renderChangePin(true);renderShell()}
+const EUR = new Intl.NumberFormat('fr-FR',{style:'currency',currency:'EUR'});
+const $ = s => document.querySelector(s);
+const $$ = s => [...document.querySelectorAll(s)];
 
-function renderLogin(){document.getElementById('app').innerHTML=`<div class="auth"><div class="auth-card"><img class="auth-icon" src="./dauphine-icon-180.png" alt="Dauphine"><h1>Dépenses Dauphine</h1><p>Dépenses, messages et photo du jour en famille.</p><form id="login" class="form"><div class="field"><label>Numéro de téléphone</label><input id="phone" inputmode="tel" autocomplete="tel" placeholder="06 00 00 00 00" required></div><div class="field"><label>Code à 4 chiffres</label><input id="pin" class="pin" inputmode="numeric" maxlength="4" pattern="[0-9]{4}" placeholder="••••" required></div><button class="btn btn-primary btn-block">Se connecter</button></form><p>Premier accès : code <b>1612</b>. L'application mémorise ensuite ce compte sur cet appareil.</p></div></div>`;
- document.getElementById('login').onsubmit=e=>{e.preventDefault();const phone=safePhone(document.getElementById('phone').value),pin=document.getElementById('pin').value;if(phone.length<10)return toast('Numéro invalide');let p=state.profiles[phone];if(!p){if(pin!==DEFAULT_PIN)return toast('Premier accès : utilisez 1612');const role=confirm('Ce compte est-il celui de l’étudiant ?\nOK = Étudiant / Annuler = Parent')?'student':'parent';let name=prompt('Prénom de ce profil ?')|| (role==='student'?'Yoni':'Parent');p={phone,pin:DEFAULT_PIN,role,name:name.trim(),mustChangePin:true,createdAt:new Date().toISOString()};state.profiles[phone]=p;save()}else if(p.pin!==pin)return toast('Code incorrect');persistSession(phone);app()};}
-function renderChangePin(first=false){const p=me();document.getElementById('app').innerHTML=`<div class="auth"><div class="auth-card"><img class="auth-icon" src="./dauphine-icon-180.png"><h1>${first?'Choisissez votre code':'Modifier le code'}</h1><p>Votre code personnel remplace définitivement 1612 pour ce profil.</p><form id="chg" class="form"><div class="field"><label>Nouveau code</label><input id="p1" class="pin" inputmode="numeric" maxlength="4" pattern="[0-9]{4}" required></div><div class="field"><label>Confirmer</label><input id="p2" class="pin" inputmode="numeric" maxlength="4" pattern="[0-9]{4}" required></div><button class="btn btn-primary btn-block">Enregistrer</button></form></div></div>`;document.getElementById('chg').onsubmit=e=>{e.preventDefault();const a=p1.value,b=p2.value;if(!/^\d{4}$/.test(a)||a!==b)return toast('Codes différents');if(a===DEFAULT_PIN)return toast('Choisissez un code différent de 1612');p.pin=a;p.mustChangePin=false;save();toast('Code enregistré');setTimeout(app,250)}}
-function renderShell(){const p=me();document.getElementById('app').innerHTML=`<div class="shell"><header class="header"><div class="headrow"><div class="brand"><img src="./dauphine-icon-180.png"><div><small>DÉPENSES DAUPHINE</small><strong>${esc(p.name)}</strong></div></div><div class="pill">${p.role==='student'?'Étudiant':'Parent'}</div></div></header><main id="main" class="container"></main><nav class="tabs"><button class="tab ${view==='home'?'active':''}" data-v="home"><b>⌂</b>Accueil</button><button class="tab ${view==='photo'?'active':''}" data-v="photo"><b>📷</b>Photo</button><button class="tab ${view==='expenses'?'active':''}" data-v="expenses"><b>€</b>Dépenses</button><button class="tab ${view==='history'?'active':''}" data-v="history"><b>▥</b>Historique</button><button class="tab ${view==='profile'?'active':''}" data-v="profile"><b>◉</b>Profil</button></nav></div>`;document.querySelectorAll('.tab').forEach(b=>b.onclick=()=>{view=b.dataset.v;renderShell()});({home:homeView,photo:photoView,expenses:expensesView,history:historyView,profile:profileView}[view]||homeView)()}
-function myExpenses(){return state.expenses.slice().sort((a,b)=>b.date.localeCompare(a.date)||b.createdAt.localeCompare(a.createdAt))}
-function sums(){const d=new Date(),t=today(),mk=ym(d),start=new Date(d);start.setDate(d.getDate()-((d.getDay()+6)%7));start.setHours(0,0,0,0);let day=0,week=0,month=0;for(const x of state.expenses){const xd=new Date(x.date+'T12:00:00');if(x.date===t)day+=+x.amount;if(xd>=start)week+=+x.amount;if(x.date.startsWith(mk))month+=+x.amount}return{day,week,month}}
-function homeView(){const p=me(),s=sums(),st=photoStreak(p.phone),fl=totalFlames(p.phone);document.getElementById('main').innerHTML=`<section class="hero"><div class="hello">Bonjour ${esc(p.name)}</div><h1>Ma vie étudiante</h1><div class="metrics"><div class="metric"><small>Aujourd’hui</small><strong>${fmt(s.day)}</strong></div><div class="metric"><small>Cette semaine</small><strong>${fmt(s.week)}</strong></div><div class="metric"><small>Ce mois</small><strong>${fmt(s.month)}</strong></div></div></section><section class="card"><div class="card-title"><h2>🔥 Motivation</h2><button class="btn btn-soft" id="goPhoto">Photo du jour</button></div><div class="streakbar"><div class="streakbox"><small>Série avec photo</small><strong>🔥 ${st} jour${st>1?'s':''}</strong></div><div class="streakbox blue"><small>Flammes reçues</small><strong>🔥 ${fl}</strong></div></div></section>${messagesBlock()}<section class="card"><div class="card-title"><h2>Dépenses récentes</h2><button class="btn btn-blue" id="addExp">+ Ajouter</button></div><div class="expense-list">${expenseRows(myExpenses().slice(0,5))||'<div class="empty">Aucune dépense.</div>'}</div></section>`;document.getElementById('goPhoto').onclick=()=>{view='photo';renderShell()};document.getElementById('addExp').onclick=expenseModal;wireMessages()}
-function messagesBlock(){const p=me(),m=state.messages[today()]||{};return `<section class="card"><div class="card-title"><h2>Messages du jour</h2><span class="sub">Aujourd’hui</span></div><div class="message-grid"><div class="msg"><h3>🎓 Étudiant</h3><div class="text">${esc(m.student||'Aucun message.')}</div><div class="meta">Visible par les parents</div>${p.role==='student'?'<button class="btn btn-soft btn-block" data-msg="student">Écrire / modifier</button>':''}</div><div class="msg"><h3>👪 Parents</h3><div class="text">${esc(m.parent||'Aucun message.')}</div><div class="meta">Visible par l’étudiant</div>${p.role==='parent'?'<button class="btn btn-soft btn-block" data-msg="parent">Écrire / modifier</button>':''}</div></div></section>`}
-function wireMessages(){document.querySelectorAll('[data-msg]').forEach(b=>b.onclick=()=>messageModal(b.dataset.msg))}
-function photoView(){const p=me(),mine=getPhoto(p.phone,today()),visible=visibleTodayPhotos();document.getElementById('main').innerHTML=`<section class="card"><div class="card-title"><h2>Photo du jour</h2><span class="sub">Une photo par jour</span></div>${photoCard(mine,true)}<div class="streakbar"><div class="streakbox"><small>Ma série</small><strong>🔥 ${photoStreak(p.phone)} jour${photoStreak(p.phone)>1?'s':''}</strong></div><div class="streakbox blue"><small>Flammes reçues</small><strong>🔥 ${totalFlames(p.phone)}</strong></div></div><button class="btn btn-blue btn-block" id="uploadPhoto" style="margin-top:11px">📷 ${mine?'Remplacer ma photo':'Publier ma photo'}</button><input id="photoInput" class="hidden" type="file" accept="image/*" capture="environment"><div class="privacy-note">${p.role==='student'?'Tu vois les photos du jour de tes parents.':'Tu vois uniquement la photo du jour de ton fils.'}</div></section><section class="card"><div class="card-title"><h2>${p.role==='student'?'Photos des parents':'Photo de mon fils'}</h2></div><div class="family-grid">${visible.length?visible.map(x=>photoCard(x,false)).join(''):'<div class="empty">Pas encore de photo aujourd’hui.</div>'}</div></section>`;document.getElementById('uploadPhoto').onclick=()=>document.getElementById('photoInput').click();document.getElementById('photoInput').onchange=handlePhoto;wireReactions()}
-function photoCard(photo,isMine){if(!photo)return `<div class="photo-stage"><div class="photo-empty"><b>📷</b><span>Pas encore de photo aujourd’hui</span></div></div>`;const owner=state.profiles[photo.phone]?.name||'Profil';const counts=reactionCounts(photo.id);return `<div class="family-photo"><div class="photo-stage"><img src="${photo.data}" alt="Photo du jour"><div class="photo-owner">${esc(owner)} · ${dateShort(photo.date)}</div></div>${!isMine?`<div class="cap"><div class="reaction-row">${REACTIONS.map(r=>`<button class="react ${hasReacted(photo.id,r)?'on':''}" data-photo="${photo.id}" data-react="${r}">${r} ${counts[r]||0}</button>`).join('')}</div></div>`:''}</div>`}
-function visibleTodayPhotos(){const p=me();return state.photos.filter(ph=>ph.date===today()&&ph.phone!==p.phone&&((p.role==='student'&&state.profiles[ph.phone]?.role==='parent')||(p.role==='parent'&&state.profiles[ph.phone]?.role==='student')))}
-function getPhoto(phone,date){return state.photos.find(p=>p.phone===phone&&p.date===date)}
-async function handlePhoto(e){const f=e.target.files?.[0];if(!f)return;try{const data=await compressImage(f,1000,.78);const old=getPhoto(me().phone,today());if(old){old.data=data;old.updatedAt=new Date().toISOString()}else state.photos.push({id:(crypto.randomUUID?.()||String(Date.now())),phone:me().phone,date:today(),data,createdAt:new Date().toISOString()});save();toast('Photo du jour enregistrée');photoView()}catch{toast('Impossible de traiter la photo')}}
-function compressImage(file,max=1000,q=.78){return new Promise((resolve,reject)=>{const fr=new FileReader();fr.onerror=reject;fr.onload=()=>{const im=new Image();im.onerror=reject;im.onload=()=>{let w=im.width,h=im.height;if(Math.max(w,h)>max){const r=max/Math.max(w,h);w=Math.round(w*r);h=Math.round(h*r)}const c=document.createElement('canvas');c.width=w;c.height=h;c.getContext('2d').drawImage(im,0,0,w,h);resolve(c.toDataURL('image/jpeg',q))};im.src=fr.result};fr.readAsDataURL(file)})}
-function wireReactions(){document.querySelectorAll('[data-react]').forEach(b=>b.onclick=()=>toggleReaction(b.dataset.photo,b.dataset.react))}
-function toggleReaction(photoId,reaction){const phone=me().phone;const i=state.reactions.findIndex(r=>r.photoId===photoId&&r.phone===phone&&r.reaction===reaction);if(i>=0)state.reactions.splice(i,1);else state.reactions.push({photoId,phone,reaction,createdAt:new Date().toISOString()});save();photoView()}
-function reactionCounts(id){const o={};state.reactions.filter(r=>r.photoId===id).forEach(r=>o[r.reaction]=(o[r.reaction]||0)+1);return o}
-function hasReacted(id,r){return state.reactions.some(x=>x.photoId===id&&x.phone===me().phone&&x.reaction===r)}
-function totalFlames(phone){const ids=new Set(state.photos.filter(p=>p.phone===phone).map(p=>p.id));return state.reactions.filter(r=>ids.has(r.photoId)&&r.reaction==='🔥').length}
-function photoStreak(phone){const dates=[...new Set(state.photos.filter(p=>p.phone===phone).map(p=>p.date))].sort().reverse();if(!dates.length)return 0;let d=new Date(today()+'T12:00:00');const hasToday=dates.includes(today());if(!hasToday){d.setDate(d.getDate()-1);if(!dates.includes(d.toISOString().slice(0,10)))return 0}let n=0;while(dates.includes(d.toISOString().slice(0,10))){n++;d.setDate(d.getDate()-1)}return n}
-function expensesView(){document.getElementById('main').innerHTML=`<section class="card"><div class="card-title"><h2>Toutes les dépenses</h2><button class="btn btn-blue" id="addExp">+ Ajouter</button></div><div class="expense-list">${expenseRows(myExpenses())||'<div class="empty">Aucune dépense.</div>'}</div></section>`;document.getElementById('addExp').onclick=expenseModal}
-function expenseRows(a){return a.map(x=>`<div class="expense"><div class="ico">${CATS[x.category]||'🧾'}</div><div><div class="name">${esc(x.shop||x.category)}</div><div class="meta">${dateShort(x.date)} · ${esc(x.category)}${x.note?' · '+esc(x.note):''}</div></div><div class="amount">${fmt(x.amount)}</div></div>`).join('')}
-function historyView(){document.getElementById('main').innerHTML=`<section class="card"><div class="card-title"><h2>Historique mensuel</h2><span class="sub">Touchez un mois</span></div>${monthRows()}<div id="monthDetail"></div></section>`;wireMonths()}
-function monthRows(){const m={};state.expenses.forEach(x=>m[x.date.slice(0,7)]=(m[x.date.slice(0,7)]||0)+Number(x.amount));return Object.keys(m).sort().reverse().map(k=>`<div class="month" data-month="${k}"><div><strong>${monthName(k)}</strong><div class="sub">${state.expenses.filter(x=>x.date.startsWith(k)).length} dépense(s)</div></div><div><b>${fmt(m[k])}</b> <span class="chev">›</span></div></div>`).join('')||'<div class="empty">Aucun historique.</div>'}
-function wireMonths(){document.querySelectorAll('[data-month]').forEach(b=>b.onclick=()=>{const k=b.dataset.month,a=state.expenses.filter(x=>x.date.startsWith(k)).sort((x,y)=>y.date.localeCompare(x.date));document.getElementById('monthDetail').innerHTML=`<div class="card" style="box-shadow:none;border:1px solid var(--line)"><div class="card-title"><h2>${monthName(k)}</h2><span>${fmt(a.reduce((s,x)=>s+Number(x.amount),0))}</span></div><div class="expense-list">${expenseRows(a)}</div></div>`})}
-function profileView(){const p=me();document.getElementById('main').innerHTML=`<section class="card"><div class="card-title"><h2>Mon profil</h2></div><div class="profile-line"><span>Prénom</span><strong>${esc(p.name)}</strong></div><div class="profile-line"><span>Numéro</span><strong>${prettyPhone(p.phone)}</strong></div><div class="profile-line"><span>Profil</span><strong>${p.role==='student'?'Étudiant':'Parent'}</strong></div><div class="profile-line"><span>Connexion</span><strong>Mémorisée sur cet appareil</strong></div><button id="pinChange" class="btn btn-soft btn-block" style="margin-top:12px">Modifier mon code PIN</button><button id="logout" class="btn btn-danger btn-block" style="margin-top:8px">Se déconnecter</button></section><section class="card"><div class="card-title"><h2>Photo & motivation</h2></div><div class="profile-line"><span>Série actuelle</span><strong>🔥 ${photoStreak(p.phone)} jour(s)</strong></div><div class="profile-line"><span>Flammes reçues</span><strong>🔥 ${totalFlames(p.phone)}</strong></div></section><div class="privacy-note">Cette version fonctionne immédiatement sur un seul navigateur. Pour synchroniser automatiquement photos, réactions, messages et dépenses entre trois téléphones différents, il faut connecter l'application à une base cloud sécurisée.</div>`;document.getElementById('pinChange').onclick=()=>renderChangePin(false);document.getElementById('logout').onclick=logout}
-function expenseModal(){document.body.insertAdjacentHTML('beforeend',`<div class="modal-backdrop" id="back"><div class="modal"><div class="card-title"><h2>Nouvelle dépense</h2><button id="close" class="btn btn-soft">Fermer</button></div><form id="expForm" class="form"><div class="row2"><div class="field"><label>Date</label><input id="edate" type="date" value="${today()}" required></div><div class="field"><label>Montant</label><input id="eamount" inputmode="decimal" placeholder="0,00" required></div></div><div class="field"><label>Commerce</label><input id="eshop" placeholder="Ex. Carrefour"></div><div class="field"><label>Catégorie</label><select id="ecat">${Object.keys(CATS).map(c=>`<option>${c}</option>`).join('')}</select></div><div class="field"><label>Commentaire</label><input id="enote" placeholder="Optionnel"></div><button class="btn btn-primary btn-block">Enregistrer</button></form></div></div>`);document.getElementById('close').onclick=closeModal;document.getElementById('back').onclick=e=>{if(e.target.id==='back')closeModal()};document.getElementById('expForm').onsubmit=e=>{e.preventDefault();const n=parseFloat(eamount.value.replace(',','.'));if(!n||n<0)return toast('Montant invalide');state.expenses.push({id:crypto.randomUUID?.()||String(Date.now()),date:edate.value,amount:n,shop:eshop.value.trim(),category:ecat.value,note:enote.value.trim(),createdAt:new Date().toISOString()});save();closeModal();toast('Dépense enregistrée');renderShell()}}
-function messageModal(kind){const m=state.messages[today()]||{};document.body.insertAdjacentHTML('beforeend',`<div class="modal-backdrop" id="back"><div class="modal"><div class="card-title"><h2>Message du jour</h2><button id="close" class="btn btn-soft">Fermer</button></div><form id="msgForm" class="form"><div class="field"><label>Votre message</label><textarea id="msg">${esc(m[kind]||'')}</textarea></div><button class="btn btn-primary btn-block">Enregistrer</button></form></div></div>`);document.getElementById('close').onclick=closeModal;document.getElementById('msgForm').onsubmit=e=>{e.preventDefault();state.messages[today()]={...(state.messages[today()]||{}),[kind]:msg.value.trim(),updatedAt:new Date().toISOString()};save();closeModal();toast('Message enregistré');renderShell()}}
-function closeModal(){document.querySelector('.modal-backdrop')?.remove()}
-function dateShort(s){return new Intl.DateTimeFormat('fr-FR',{day:'2-digit',month:'short'}).format(new Date(s+'T12:00:00'))}
-function prettyPhone(s){return s.replace(/(\d{2})(?=\d)/g,'$1 ').trim()}
-if('serviceWorker' in navigator){window.addEventListener('load',()=>navigator.serviceWorker.register('./sw.js?v=3').catch(()=>{}))}
-app();
+const CATEGORIES = {
+  'Transport':'🚌',
+  'Hébergement':'🏠',
+  'Études':'🎓',
+  'Alimentation':'🍽️',
+  'Frais courants':'🧾'
+};
+const MONTHS_FR = ['janv.','févr.','mars','avr.','mai','juin','juil.','août','sept.','oct.','nov.','déc.'];
+
+const seed = [
+  {id:'demo1',date:'2026-09-05',merchant:'Université Paris-Dauphine',amount:175,category:'Études',payer:'parents',nature:'courante',note:'Frais universitaires',source:'demo'},
+  {id:'demo2',date:'2026-09-08',merchant:'SNCF',amount:120,category:'Transport',payer:'parents',nature:'courante',note:'Paris → Aix',source:'demo'},
+  {id:'demo3',date:'2026-09-10',merchant:'IKEA',amount:248.50,category:'Hébergement',payer:'parents',nature:'exceptionnelle',note:'Meubles studio',source:'demo'},
+  {id:'demo4',date:'2026-09-14',merchant:'Monoprix',amount:34.80,category:'Alimentation',payer:'yoni',nature:'courante',note:'Courses',source:'demo'},
+  {id:'demo5',date:'2026-09-15',merchant:'RATP',amount:22.80,category:'Transport',payer:'yoni',nature:'courante',note:'Transport',source:'demo'}
+];
+
+let expenses = loadExpenses();
+let recurring = JSON.parse(localStorage.getItem('dy_recurring') || '[]');
+let batch = [];
+let batchDefaultPayer = 'yoni';
+
+function loadExpenses(){
+  const raw = JSON.parse(localStorage.getItem('dy_expenses') || localStorage.getItem('dd_expenses') || 'null');
+  if(!raw) return seed;
+  return raw.map(migrateExpense);
+}
+function migrateExpense(x){
+  const map = {Courses:'Alimentation',Repas:'Alimentation',Logement:'Hébergement','Études':'Études',Transport:'Transport',Santé:'Frais courants',Loisirs:'Frais courants','Vêtements':'Frais courants',Divers:'Frais courants'};
+  return {
+    id:x.id || uid(), date:x.date || todayISO(), merchant:x.merchant || 'Dépense', amount:Number(x.amount||0),
+    category:CATEGORIES[x.category]?x.category:(map[x.category]||'Frais courants'),
+    payer:x.payer || 'yoni', nature:x.nature || 'courante', note:x.note || '', source:x.source || 'historique',
+    receipt:x.receipt || ''
+  };
+}
+function uid(){return `${Date.now()}_${Math.random().toString(36).slice(2,8)}`}
+function saveAll(){
+  localStorage.setItem('dy_expenses',JSON.stringify(expenses));
+  localStorage.setItem('dy_recurring',JSON.stringify(recurring));
+  render();
+}
+function parseDate(d){return new Date(`${d}T12:00:00`)}
+function todayISO(){return new Date().toLocaleDateString('sv-SE')}
+function monthKey(s){return s.slice(0,7)}
+function monthLabel(k){return new Date(`${k}-01T12:00:00`).toLocaleDateString('fr-FR',{month:'long',year:'numeric'})}
+function fmtDate(s){return parseDate(s).toLocaleDateString('fr-FR',{weekday:'short',day:'numeric',month:'short'})}
+function isoWeekStart(date){const d=new Date(date);const day=(d.getDay()+6)%7;d.setDate(d.getDate()-day);d.setHours(12,0,0,0);return d}
+function keyWeek(s){return isoWeekStart(parseDate(s)).toISOString().slice(0,10)}
+function total(list){return list.reduce((a,b)=>a+Number(b.amount||0),0)}
+function academicYearForDate(s){const d=parseDate(s);const y=d.getFullYear();return d.getMonth()>=8?`${y}/${y+1}`:`${y-1}/${y}`}
+function academicRange(year){const y=Number(year.split('/')[0]);return {start:`${y}-09-01`,end:`${y+1}-08-31`}}
+function inAcademicYear(x,year){const r=academicRange(year);return x.date>=r.start && x.date<=r.end}
+function availableYears(){
+  const ys = new Set(expenses.map(x=>academicYearForDate(x.date)));
+  ys.add(academicYearForDate(todayISO()));
+  return [...ys].sort().reverse();
+}
+function catIcon(c){return CATEGORIES[c]||'🧾'}
+function escapeHtml(s=''){return String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
+function sameExpense(a,b){return a.date===b.date && Math.abs(Number(a.amount)-Number(b.amount))<0.01 && norm(a.merchant)===norm(b.merchant)}
+function norm(s=''){return s.toLowerCase().replace(/[^a-z0-9à-ÿ]/g,'').slice(0,24)}
+
+function populateStaticSelects(){
+  const options = Object.keys(CATEGORIES).map(c=>`<option value="${c}">${catIcon(c)} ${c}</option>`).join('');
+  ['manualCategory','recurringCategory','editCategory'].forEach(id=>{$(`#${id}`).innerHTML=options});
+  $('#filterCategory').innerHTML='<option value="all">Toutes catégories</option>'+options;
+}
+populateStaticSelects();
+
+function ensureRecurringEntries(){
+  const nowMonth = monthKey(todayISO());
+  recurring.filter(r=>r.active!==false).forEach(r=>{
+    let cur = r.start;
+    const end = r.end && r.end<nowMonth ? r.end : nowMonth;
+    while(cur<=end){
+      const day=String(Math.min(Number(r.day||1),28)).padStart(2,'0');
+      const date=`${cur}-${day}`;
+      const recurrenceKey=`rec_${r.id}_${cur}`;
+      if(!expenses.some(e=>e.recurrenceKey===recurrenceKey)){
+        expenses.push({id:uid(),date,merchant:r.merchant,amount:Number(r.amount),category:r.category,payer:'parents',nature:'courante',note:'Dépense mensuelle automatique',source:'recurring',recurrenceKey});
+      }
+      const [y,m]=cur.split('-').map(Number); const next=new Date(y,m,1); cur=`${next.getFullYear()}-${String(next.getMonth()+1).padStart(2,'0')}`;
+    }
+  });
+  localStorage.setItem('dy_expenses',JSON.stringify(expenses));
+}
+ensureRecurringEntries();
+
+function render(){
+  renderYearSelectors();
+  renderStudent();
+  renderParent();
+  renderRecurring();
+}
+function renderYearSelectors(){
+  const ys=availableYears();
+  const current=academicYearForDate(todayISO());
+  ['studentYearSelect','parentYearSelect'].forEach(id=>{
+    const el=$(`#${id}`); const keep=el.value||current;
+    el.innerHTML=ys.map(y=>`<option value="${y}" ${y===keep?'selected':''}>${y}</option>`).join('');
+    if(!el.value)el.value=ys[0];
+  });
+}
+function renderStudent(){
+  const year=$('#studentYearSelect').value || academicYearForDate(todayISO());
+  const yearList=expenses.filter(x=>inAcademicYear(x,year));
+  const ownYear=yearList.filter(x=>x.payer==='yoni');
+  const parentYear=yearList.filter(x=>x.payer==='parents');
+  $('#studentAnnualGlobal').textContent=EUR.format(total(yearList));
+  $('#studentAnnualSplit').textContent=`${EUR.format(total(ownYear))} Yoni · ${EUR.format(total(parentYear))} parents`;
+
+  const today=todayISO(), wk=keyWeek(today), curMonth=monthKey(today);
+  const own=expenses.filter(x=>x.payer==='yoni');
+  $('#studentToday').textContent=EUR.format(total(own.filter(x=>x.date===today)));
+  $('#studentWeek').textContent=EUR.format(total(own.filter(x=>keyWeek(x.date)===wk)));
+  $('#studentMonthOwn').textContent=EUR.format(total(own.filter(x=>monthKey(x.date)===curMonth)));
+  const monthAll=expenses.filter(x=>monthKey(x.date)===curMonth);
+  $('#studentMonthGlobal').textContent=EUR.format(total(monthAll));
+  $('#studentMonthParents').textContent=`dont ${EUR.format(total(monthAll.filter(x=>x.payer==='parents')))} pris en charge par les parents`;
+
+  const weeks=[...new Set(own.map(x=>keyWeek(x.date)))].sort().reverse(); if(!weeks.includes(wk))weeks.unshift(wk);
+  const ws=$('#studentWeekSelect'); const keepW=ws.value||wk;
+  ws.innerHTML=weeks.map(w=>`<option value="${w}" ${w===keepW?'selected':''}>Sem. du ${new Date(`${w}T12:00:00`).toLocaleDateString('fr-FR',{day:'numeric',month:'short'})}</option>`).join('');
+  renderStudentWeek(ws.value||wk);
+
+  const months=[...new Set(expenses.map(x=>monthKey(x.date)))].sort().reverse(); if(!months.includes(curMonth))months.unshift(curMonth);
+  const ms=$('#studentMonthSelect'); const keepM=ms.value||curMonth;
+  ms.innerHTML=months.map(m=>`<option value="${m}" ${m===keepM?'selected':''}>${monthLabel(m)}</option>`).join('');
+  renderStudentMonth(ms.value||curMonth);
+  renderYearBars('#studentYearBars',year);
+}
+function renderParent(){
+  const year=$('#parentYearSelect').value || academicYearForDate(todayISO());
+  const yearList=expenses.filter(x=>inAcademicYear(x,year));
+  const ownYear=yearList.filter(x=>x.payer==='yoni'), parentYear=yearList.filter(x=>x.payer==='parents');
+  $('#parentAnnualGlobal').textContent=EUR.format(total(yearList));
+  $('#parentAnnualSplit').textContent=`${EUR.format(total(ownYear))} Yoni · ${EUR.format(total(parentYear))} parents`;
+  const curMonth=monthKey(todayISO());
+  const cur=expenses.filter(x=>monthKey(x.date)===curMonth);
+  $('#parentMonthGlobal').textContent=EUR.format(total(cur));
+  $('#parentMonthYoni').textContent=EUR.format(total(cur.filter(x=>x.payer==='yoni')));
+  $('#parentMonthParents').textContent=EUR.format(total(cur.filter(x=>x.payer==='parents')));
+
+  const months=[...new Set(expenses.map(x=>monthKey(x.date)))].sort().reverse(); if(!months.includes(curMonth))months.unshift(curMonth);
+  const sel=$('#parentMonthSelect'); const keep=sel.value||curMonth;
+  sel.innerHTML=months.map(m=>`<option value="${m}" ${m===keep?'selected':''}>${monthLabel(m)}</option>`).join('');
+  renderParentMonth(sel.value||curMonth);
+  renderYearBars('#parentYearBars',year);
+}
+function expenseHTML(x){
+  const payer=x.payer==='parents'?'Parents':'Yoni';
+  const nature=x.nature==='exceptionnelle'?'<span class="badge">Exceptionnelle</span>':'';
+  return `<div class="expense" data-expense-id="${escapeHtml(x.id)}"><div class="ico">${catIcon(x.category)}</div><div class="meta"><strong>${escapeHtml(x.merchant)}</strong><span>${escapeHtml(x.category)} · ${fmtDate(x.date)} · ${payer} ${nature}</span>${x.note?`<span>${escapeHtml(x.note)}</span>`:''}</div><div class="amt">${EUR.format(x.amount)}<small>${x.payer==='parents'?'pris en charge':'dépense Yoni'}</small></div></div>`;
+}
+function bindExpenseClicks(){
+  $$('.expense[data-expense-id]').forEach(el=>el.onclick=()=>openExpense(el.dataset.expenseId));
+}
+function renderStudentWeek(w){
+  const list=expenses.filter(x=>x.payer==='yoni'&&keyWeek(x.date)===w).sort((a,b)=>a.date.localeCompare(b.date));
+  let html='',last='';
+  list.forEach(x=>{if(x.date!==last){html+=`<div class="day-label">${fmtDate(x.date)} · ${EUR.format(total(list.filter(e=>e.date===x.date)))}</div>`;last=x.date}html+=expenseHTML(x)});
+  $('#studentExpenseList').innerHTML=html||'<p class="empty">Aucune dépense personnelle cette semaine.</p>'; bindExpenseClicks();
+}
+function renderStudentMonth(m){
+  const list=expenses.filter(x=>monthKey(x.date)===m).sort((a,b)=>b.date.localeCompare(a.date));
+  $('#studentGlobalMonthList').innerHTML=list.map(expenseHTML).join('')||'<p class="empty">Aucune dépense ce mois.</p>'; bindExpenseClicks();
+}
+function renderParentMonth(m){
+  let list=expenses.filter(x=>monthKey(x.date)===m).sort((a,b)=>b.date.localeCompare(a.date));
+  const grand=total(list), sums={}; list.forEach(x=>sums[x.category]=(sums[x.category]||0)+Number(x.amount));
+  $('#categoryBars').innerHTML=Object.keys(CATEGORIES).map(k=>{
+    const v=sums[k]||0,p=grand?Math.round(v/grand*100):0;
+    return `<div class="bar-row"><span>${catIcon(k)} ${k}</span><div class="track"><div class="fill" style="width:${p}%"></div></div><strong>${EUR.format(v)}</strong></div>`;
+  }).join('');
+  const fp=$('#filterPayer').value,fc=$('#filterCategory').value;
+  if(fp!=='all')list=list.filter(x=>x.payer===fp); if(fc!=='all')list=list.filter(x=>x.category===fc);
+  $('#parentExpenseList').innerHTML=list.map(expenseHTML).join('')||'<p class="empty">Aucune dépense avec ces filtres.</p>'; bindExpenseClicks();
+}
+function renderYearBars(target,year){
+  const y=Number(year.split('/')[0]);
+  const months=[]; for(let i=0;i<12;i++){const d=new Date(y,8+i,1);months.push(`${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}`)}
+  const vals=months.map(m=>{const l=expenses.filter(x=>monthKey(x.date)===m);return {m,yoni:total(l.filter(x=>x.payer==='yoni')),parents:total(l.filter(x=>x.payer==='parents')),total:total(l)}});
+  const max=Math.max(1,...vals.map(v=>v.total));
+  $(target).innerHTML=vals.map(v=>{
+    const yp=(v.yoni/max)*100, pp=(v.parents/max)*100;
+    const label=MONTHS_FR[Number(v.m.slice(5))-1];
+    return `<div class="month-row"><span>${label}</span><div class="month-stack"><div class="yoni" style="width:${yp}%"></div><div class="parents" style="width:${pp}%"></div></div><strong>${EUR.format(v.total)}</strong></div>`;
+  }).join('');
+}
+function renderRecurring(){
+  $('#recurringList').innerHTML=recurring.length?recurring.map(r=>`<div class="recurring"><div><strong>${escapeHtml(r.merchant)} · ${EUR.format(r.amount)}</strong><span>${catIcon(r.category)} ${r.category} · depuis ${monthLabel(r.start)}${r.end?` · jusqu'à ${monthLabel(r.end)}`:''}</span></div><button class="danger" type="button" data-rec-del="${r.id}">Supprimer</button></div>`).join(''):'<p class="empty">Aucune dépense récurrente.</p>';
+  $$('[data-rec-del]').forEach(b=>b.onclick=()=>{if(confirm('Supprimer cette récurrence ? Les écritures déjà créées restent dans l’historique.')){recurring=recurring.filter(r=>r.id!==b.dataset.recDel);saveAll()}});
+}
+
+function openExpense(id){
+  const x=expenses.find(e=>String(e.id)===String(id)); if(!x)return;
+  $('#editId').value=x.id; $('#editDate').value=x.date; $('#editAmount').value=x.amount; $('#editMerchant').value=x.merchant; $('#editCategory').value=x.category; $('#editPayer').value=x.payer; $('#editNature').value=x.nature; $('#editNote').value=x.note||'';
+  $('#expenseDialog').showModal();
+}
+
+function openManual(){
+  $('#manualDate').value=todayISO();$('#manualAmount').value='';$('#manualMerchant').value='';$('#manualCategory').value='Transport';$('#manualPayer').value='parents';$('#manualNature').value='courante';$('#manualNote').value='';$('#manualDialog').showModal();
+}
+function openRecurring(){
+  $('#recurringMerchant').value='Loyer + charges';$('#recurringAmount').value='';$('#recurringCategory').value='Hébergement';$('#recurringStart').value=monthKey(todayISO());$('#recurringDay').value=1;$('#recurringEnd').value='';$('#recurringDialog').showModal();
+}
+
+async function startBatch(files,payer){
+  if(!files?.length)return;
+  batchDefaultPayer=payer;
+  batch=[...files].map(file=>({id:uid(),file,url:URL.createObjectURL(file),receipt:'',selected:true,status:'En attente',date:todayISO(),merchant:'',amount:'',category:'Frais courants',payer,nature:'courante',note:'',duplicate:false}));
+  $('#batchItems').innerHTML=''; $('#batchStatus').textContent=`0 / ${batch.length} ticket analysé`;
+  $('#batchTitle').textContent=batch.length===1?'Vérifier le ticket':`Vérifier ${batch.length} tickets`;
+  $('#batchDialog').showModal(); renderBatch();
+  for(let i=0;i<batch.length;i++){
+    batch[i].status='Analyse en cours…'; renderBatch();
+    await analyzeBatchItem(batch[i]);
+    $('#batchStatus').textContent=`${i+1} / ${batch.length} ticket${i?'s':''} analysé${i?'s':''}`;
+    renderBatch();
+  }
+  const uncertain=batch.filter(x=>!Number(x.amount)||!x.merchant).length;
+  $('#batchStatus').textContent=uncertain?`Analyse terminée · ${uncertain} ticket(s) à vérifier attentivement`:'Analyse terminée · vérifie les propositions avant validation';
+}
+async function analyzeBatchItem(item){
+  try{
+    item.receipt=await compressImage(item.file);
+    if(typeof Tesseract==='undefined'){item.status='Saisie à vérifier';return}
+    const {data:{text}}=await Tesseract.recognize(item.file,'fra');
+    const p=parseReceiptText(text);
+    Object.assign(item,p); item.payer=batchDefaultPayer;
+    item.duplicate=expenses.some(e=>sameExpense(e,item));
+    if(item.duplicate)item.selected=false;
+    item.status=item.duplicate?'Doublon probable':(!item.amount||!item.merchant?'À vérifier':'Proposition prête');
+  }catch(e){item.status='Lecture incomplète';}
+}
+function parseReceiptText(text=''){
+  const lines=text.split(/\n/).map(x=>x.trim()).filter(Boolean); const joined=lines.join(' '); const low=joined.toLowerCase();
+  let date=todayISO(); const dm=joined.match(/\b(\d{1,2})[\/.\-](\d{1,2})[\/.\-](20\d{2})\b/); if(dm)date=`${dm[3]}-${dm[2].padStart(2,'0')}-${dm[1].padStart(2,'0')}`;
+  const amounts=[...joined.matchAll(/(?:EUR|€)?\s*(\d{1,4}[,.]\d{2})\s*(?:€|EUR)?/gi)].map(m=>Number(m[1].replace(',','.'))).filter(n=>n>0&&n<10000);
+  let amount=amounts.length?Math.max(...amounts):'';
+  let merchant=lines.find(l=>l.length>2 && l.length<55 && !/ticket|merci|total|tva|date|heure|carte|cb|eur|€|siret|facture/i.test(l))||'';
+  merchant=merchant.replace(/[^A-Za-zÀ-ÿ0-9 '&.-]/g,' ').replace(/\s+/g,' ').trim().slice(0,50);
+  let category='Frais courants';
+  if(/sncf|ratp|navigo|bus|metro|métro|uber|bolt|train|tgv|ouigo|taxi/.test(low)) category='Transport';
+  else if(/ikea|loyer|agence|immobilier|edf|engie|électricité|electricite|eau|internet|orange|freebox|bouygues telecom/.test(low)) category='Hébergement';
+  else if(/dauphine|universit|librairie|livre|fnac|papeterie|scolaire|cours|imprimerie/.test(low)) category='Études';
+  else if(/carrefour|monoprix|auchan|leclerc|super u|intermarch|casino|franprix|lidl|aldi|restaurant|crous|sandwich|pizza|burger|boulangerie|café|cafe/.test(low)) category='Alimentation';
+  let nature=/ikea|meuble|matelas|bureau|chaise|installation/.test(low)?'exceptionnelle':'courante';
+  return {date,merchant,amount,category,nature,note:''};
+}
+async function compressImage(file){
+  return new Promise(resolve=>{const img=new Image(); const url=URL.createObjectURL(file); img.onload=()=>{const scale=Math.min(1,700/Math.max(img.width,img.height));const c=document.createElement('canvas');c.width=Math.round(img.width*scale);c.height=Math.round(img.height*scale);c.getContext('2d').drawImage(img,0,0,c.width,c.height);URL.revokeObjectURL(url);resolve(c.toDataURL('image/jpeg',.58))};img.onerror=()=>resolve('');img.src=url});
+}
+function renderBatch(){
+  $('#batchItems').innerHTML=batch.map((x,i)=>`<div class="batch-card ${x.duplicate||!x.amount?'warn':''}" data-batch="${i}">
+    <div class="check"><input type="checkbox" class="b-select" ${x.selected?'checked':''}></div>
+    <img src="${x.url}" alt="Ticket ${i+1}">
+    <div class="batch-fields">
+      <label class="wide">Commerce<input class="b-merchant" value="${escapeHtml(x.merchant)}" placeholder="À vérifier"></label>
+      <label>Montant €<input class="b-amount" type="number" step="0.01" min="0" value="${x.amount}"></label>
+      <label>Date<input class="b-date" type="date" value="${x.date}"></label>
+      <label>Catégorie<select class="b-category">${Object.keys(CATEGORIES).map(c=>`<option ${c===x.category?'selected':''}>${c}</option>`).join('')}</select></label>
+      <label>Payé par<select class="b-payer"><option value="yoni" ${x.payer==='yoni'?'selected':''}>Yoni</option><option value="parents" ${x.payer==='parents'?'selected':''}>Parents</option></select></label>
+      <label>Nature<select class="b-nature"><option value="courante" ${x.nature==='courante'?'selected':''}>Courante</option><option value="exceptionnelle" ${x.nature==='exceptionnelle'?'selected':''}>Exceptionnelle</option></select></label>
+      <label class="wide">Commentaire<input class="b-note" value="${escapeHtml(x.note||'')}" placeholder="Optionnel"></label>
+      <div class="batch-note">${escapeHtml(x.status||'')}</div>
+    </div>
+  </div>`).join('');
+  $$('.batch-card').forEach((card,i)=>{
+    const sync=()=>{const q=s=>card.querySelector(s);Object.assign(batch[i],{selected:q('.b-select').checked,merchant:q('.b-merchant').value.trim(),amount:q('.b-amount').value,date:q('.b-date').value,category:q('.b-category').value,payer:q('.b-payer').value,nature:q('.b-nature').value,note:q('.b-note').value.trim()})};
+    card.querySelectorAll('input,select').forEach(el=>el.addEventListener('change',sync));
+  });
+  const selected=batch.filter(x=>x.selected).length; $('#validateBatch').textContent=`Valider ${selected} dépense${selected>1?'s':''}`;
+}
+function closeBatch(){batch.forEach(x=>{try{URL.revokeObjectURL(x.url)}catch(e){}});batch=[];$('#batchDialog').close()}
+
+$('#roleSwitch').addEventListener('click',()=>{const isStudent=$('#studentView').classList.contains('active');$('#studentView').classList.toggle('active',!isStudent);$('#parentView').classList.toggle('active',isStudent);$('#roleLabel').textContent=isStudent?'Espace parents':'Espace étudiant';$('#roleSwitch').textContent=isStudent?'Espace Yoni':'Espace parents';render()});
+$('#studentYearSelect').addEventListener('change',renderStudent); $('#parentYearSelect').addEventListener('change',renderParent);
+$('#studentWeekSelect').addEventListener('change',e=>renderStudentWeek(e.target.value)); $('#studentMonthSelect').addEventListener('change',e=>renderStudentMonth(e.target.value));
+$('#parentMonthSelect').addEventListener('change',e=>renderParentMonth(e.target.value)); $('#filterPayer').addEventListener('change',()=>renderParentMonth($('#parentMonthSelect').value)); $('#filterCategory').addEventListener('change',()=>renderParentMonth($('#parentMonthSelect').value));
+$('#studentSingleBtn').onclick=()=>$('#studentSingleInput').click(); $('#studentMultiBtn').onclick=()=>$('#studentMultiInput').click(); $('#parentMultiBtn').onclick=()=>$('#parentMultiInput').click();
+$('#studentSingleInput').addEventListener('change',e=>startBatch(e.target.files,'yoni').finally(()=>e.target.value=''));
+$('#studentMultiInput').addEventListener('change',e=>startBatch(e.target.files,'yoni').finally(()=>e.target.value=''));
+$('#parentMultiInput').addEventListener('change',e=>startBatch(e.target.files,'parents').finally(()=>e.target.value=''));
+$('#parentManualBtn').onclick=openManual; $('#parentRecurringBtn').onclick=openRecurring;
+$$('.close-dialog').forEach(b=>b.onclick=()=>document.getElementById(b.dataset.dialog).close());
+$('#manualForm').addEventListener('submit',e=>{e.preventDefault();expenses.push({id:uid(),date:$('#manualDate').value,merchant:$('#manualMerchant').value.trim(),amount:Number($('#manualAmount').value),category:$('#manualCategory').value,payer:$('#manualPayer').value,nature:$('#manualNature').value,note:$('#manualNote').value.trim(),source:'manual'});$('#manualDialog').close();saveAll()});
+$('#recurringForm').addEventListener('submit',e=>{e.preventDefault();recurring.push({id:uid(),merchant:$('#recurringMerchant').value.trim(),amount:Number($('#recurringAmount').value),category:$('#recurringCategory').value,start:$('#recurringStart').value,end:$('#recurringEnd').value,day:Number($('#recurringDay').value||1),active:true});$('#recurringDialog').close();ensureRecurringEntries();saveAll()});
+$('#batchForm').addEventListener('submit',e=>{e.preventDefault();const chosen=batch.filter(x=>x.selected);const invalid=chosen.find(x=>!x.date||!x.merchant||!Number(x.amount));if(invalid){alert('Un ticket sélectionné a encore une date, un commerce ou un montant manquant.');return}chosen.forEach(x=>expenses.push({id:uid(),date:x.date,merchant:x.merchant,amount:Number(x.amount),category:x.category,payer:x.payer,nature:x.nature,note:x.note,source:'ticket',receipt:x.receipt}));closeBatch();saveAll()});
+$('#closeBatch').onclick=closeBatch; $('#cancelBatch').onclick=closeBatch;
+$('#expenseEditForm').addEventListener('submit',e=>{e.preventDefault();const id=$('#editId').value,x=expenses.find(v=>String(v.id)===String(id));if(!x)return;Object.assign(x,{date:$('#editDate').value,amount:Number($('#editAmount').value),merchant:$('#editMerchant').value.trim(),category:$('#editCategory').value,payer:$('#editPayer').value,nature:$('#editNature').value,note:$('#editNote').value.trim()});$('#expenseDialog').close();saveAll()});
+$('#deleteExpense').onclick=()=>{const id=$('#editId').value;if(confirm('Supprimer cette dépense ?')){expenses=expenses.filter(x=>String(x.id)!==String(id));$('#expenseDialog').close();saveAll()}};
+
+if('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(()=>{});
+render();

@@ -1,20 +1,198 @@
 <!doctype html>
 <html lang="fr">
 <head>
-  <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-  <meta name="theme-color" content="#0b2f75">
-  <meta name="apple-mobile-web-app-capable" content="yes">
-  <meta name="apple-mobile-web-app-status-bar-style" content="default">
-  <meta name="apple-mobile-web-app-title" content="Dépenses">
-  <title>Dépenses Dauphine</title>
-  <link rel="manifest" href="./manifest.webmanifest?v=3">
-  <link rel="apple-touch-icon" sizes="180x180" href="./dauphine-icon-180.png?v=3">
-  <link rel="icon" type="image/png" sizes="192x192" href="./dauphine-icon-192.png?v=3">
-  <link rel="stylesheet" href="./styles.css?v=3">
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover" />
+  <meta name="theme-color" content="#24478f" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="default" />
+  <title>Dépenses Yoni</title>
+  <link rel="manifest" href="manifest.webmanifest" />
+  <link rel="apple-touch-icon" href="dauphine-logo.jpeg" />
+  <link rel="stylesheet" href="styles.css" />
+  <script src="https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js"></script>
 </head>
 <body>
-  <div id="app"></div>
-  <script src="./app.js?v=3"></script>
+  <div class="app-shell">
+    <header class="topbar">
+      <div class="brand">
+        <img src="dauphine-logo.jpeg" alt="Logo Dauphine" />
+        <div>
+          <strong>Dépenses Yoni</strong>
+          <span id="roleLabel">Espace étudiant</span>
+        </div>
+      </div>
+      <button id="roleSwitch" class="ghost small">Espace parents</button>
+    </header>
+
+    <main>
+      <section id="studentView" class="view active">
+        <section class="hero watermark">
+          <div class="hero-head">
+            <div>
+              <p class="eyebrow">Bonjour Yoni</p>
+              <h1>Ma vie étudiante</h1>
+            </div>
+            <select id="studentYearSelect" class="year-select"></select>
+          </div>
+          <div class="annual-total">
+            <span>Coût global de l'année</span>
+            <strong id="studentAnnualGlobal">0,00 €</strong>
+            <small id="studentAnnualSplit">0 € Yoni · 0 € parents</small>
+          </div>
+          <div class="metrics student-metrics">
+            <article><span>Aujourd'hui</span><strong id="studentToday">0,00 €</strong></article>
+            <article><span>Cette semaine</span><strong id="studentWeek">0,00 €</strong></article>
+            <article><span>Mes dépenses ce mois</span><strong id="studentMonthOwn">0,00 €</strong></article>
+          </div>
+          <div class="global-month-card">
+            <span>Coût global ce mois-ci</span>
+            <strong id="studentMonthGlobal">0,00 €</strong>
+            <small id="studentMonthParents">dont 0,00 € pris en charge par les parents</small>
+          </div>
+          <div class="action-grid two">
+            <button id="studentSingleBtn" class="primary">📷 Ajouter un ticket</button>
+            <button id="studentMultiBtn" class="secondary">🗂️ Importer plusieurs</button>
+          </div>
+          <input id="studentSingleInput" type="file" accept="image/*" capture="environment" hidden />
+          <input id="studentMultiInput" type="file" accept="image/*" multiple hidden />
+        </section>
+
+        <section class="card">
+          <div class="section-title">
+            <div><p class="eyebrow ink">Ma consommation</p><h2>Semaine en cours</h2></div>
+            <select id="studentWeekSelect"></select>
+          </div>
+          <div id="studentExpenseList" class="expense-list"></div>
+        </section>
+
+        <section class="card">
+          <div class="section-title"><div><p class="eyebrow ink">Tout ce qui est payé pour moi</p><h2>Détail du mois</h2></div><select id="studentMonthSelect"></select></div>
+          <div id="studentGlobalMonthList" class="expense-list"></div>
+        </section>
+
+        <section class="card">
+          <div class="section-title"><div><p class="eyebrow ink">Vision annuelle</p><h2>Par mois</h2></div></div>
+          <div id="studentYearBars" class="month-bars"></div>
+        </section>
+      </section>
+
+      <section id="parentView" class="view">
+        <section class="hero watermark">
+          <div class="hero-head">
+            <div>
+              <p class="eyebrow">Sabrina & Florent</p>
+              <h1>Tableau de bord parents</h1>
+            </div>
+            <select id="parentYearSelect" class="year-select"></select>
+          </div>
+          <div class="annual-total">
+            <span>Coût global de l'année</span>
+            <strong id="parentAnnualGlobal">0,00 €</strong>
+            <small id="parentAnnualSplit">0 € Yoni · 0 € parents</small>
+          </div>
+          <div class="metrics parent-metrics">
+            <article><span>Ce mois</span><strong id="parentMonthGlobal">0,00 €</strong></article>
+            <article><span>Payé par Yoni</span><strong id="parentMonthYoni">0,00 €</strong></article>
+            <article><span>Payé par parents</span><strong id="parentMonthParents">0,00 €</strong></article>
+          </div>
+          <div class="action-grid three">
+            <button id="parentManualBtn" class="primary">＋ Dépense</button>
+            <button id="parentMultiBtn" class="secondary">🗂️ Tickets</button>
+            <button id="parentRecurringBtn" class="secondary">↻ Récurrente</button>
+          </div>
+          <input id="parentMultiInput" type="file" accept="image/*" multiple hidden />
+        </section>
+
+        <section class="card">
+          <div class="section-title">
+            <div><p class="eyebrow ink">Répartition</p><h2>Dépenses du mois</h2></div>
+            <select id="parentMonthSelect"></select>
+          </div>
+          <div id="categoryBars" class="bars"></div>
+        </section>
+
+        <section class="card">
+          <div class="section-title"><div><p class="eyebrow ink">Historique</p><h2>Toutes les dépenses</h2></div></div>
+          <div class="filters">
+            <select id="filterPayer"><option value="all">Tout payeur</option><option value="yoni">Yoni</option><option value="parents">Parents</option></select>
+            <select id="filterCategory"><option value="all">Toutes catégories</option></select>
+          </div>
+          <div id="parentExpenseList" class="expense-list"></div>
+        </section>
+
+        <section class="card">
+          <div class="section-title"><div><p class="eyebrow ink">Vision annuelle</p><h2>Par mois</h2></div></div>
+          <div id="parentYearBars" class="month-bars"></div>
+        </section>
+
+        <section class="card">
+          <div class="section-title"><div><p class="eyebrow ink">Charges automatiques</p><h2>Dépenses récurrentes</h2></div></div>
+          <div id="recurringList" class="recurring-list"></div>
+        </section>
+      </section>
+    </main>
+  </div>
+
+  <dialog id="manualDialog">
+    <form id="manualForm">
+      <div class="dialog-head"><div><p class="eyebrow ink">Parents</p><h2>Ajouter une dépense</h2></div><button type="button" class="icon-btn close-dialog" data-dialog="manualDialog">×</button></div>
+      <div class="form-grid">
+        <label>Date<input id="manualDate" type="date" required /></label>
+        <label>Montant (€)<input id="manualAmount" type="number" step="0.01" min="0.01" required /></label>
+        <label class="span2">Intitulé / commerce<input id="manualMerchant" type="text" placeholder="Ex. SNCF Paris → Aix" required /></label>
+        <label>Catégorie<select id="manualCategory"></select></label>
+        <label>Payé par<select id="manualPayer"><option value="parents">Parents</option><option value="yoni">Yoni</option></select></label>
+        <label>Nature<select id="manualNature"><option value="courante">Dépense courante</option><option value="exceptionnelle">Exceptionnelle / installation</option></select></label>
+        <label class="span2">Commentaire<input id="manualNote" type="text" placeholder="Optionnel" /></label>
+      </div>
+      <div class="dialog-actions"><button type="button" class="ghost close-dialog" data-dialog="manualDialog">Annuler</button><button class="primary" type="submit">Enregistrer</button></div>
+    </form>
+  </dialog>
+
+  <dialog id="recurringDialog">
+    <form id="recurringForm">
+      <div class="dialog-head"><div><p class="eyebrow ink">Parents</p><h2>Créer une dépense mensuelle</h2></div><button type="button" class="icon-btn close-dialog" data-dialog="recurringDialog">×</button></div>
+      <p class="hint">Exemple : loyer + charges. L'application crée automatiquement l'écriture de chaque mois jusqu'au mois en cours.</p>
+      <div class="form-grid">
+        <label class="span2">Intitulé<input id="recurringMerchant" type="text" placeholder="Loyer + charges" required /></label>
+        <label>Montant mensuel (€)<input id="recurringAmount" type="number" step="0.01" min="0.01" required /></label>
+        <label>Catégorie<select id="recurringCategory"></select></label>
+        <label>Premier mois<input id="recurringStart" type="month" required /></label>
+        <label>Jour du mois<input id="recurringDay" type="number" min="1" max="28" value="1" required /></label>
+        <label>Fin (optionnelle)<input id="recurringEnd" type="month" /></label>
+      </div>
+      <div class="dialog-actions"><button type="button" class="ghost close-dialog" data-dialog="recurringDialog">Annuler</button><button class="primary" type="submit">Créer</button></div>
+    </form>
+  </dialog>
+
+  <dialog id="batchDialog" class="wide-dialog">
+    <form id="batchForm">
+      <div class="dialog-head"><div><p class="eyebrow ink">Analyse intelligente</p><h2 id="batchTitle">Vérifier les tickets</h2></div><button type="button" class="icon-btn" id="closeBatch">×</button></div>
+      <div id="batchStatus" class="ocr-status">Préparation…</div>
+      <div id="batchItems" class="batch-items"></div>
+      <p class="hint">Chaque proposition doit être vérifiée. Les doublons probables sont décochés automatiquement.</p>
+      <div class="dialog-actions sticky-actions"><button type="button" class="ghost" id="cancelBatch">Annuler</button><button type="submit" class="primary" id="validateBatch">Valider les dépenses</button></div>
+    </form>
+  </dialog>
+
+  <dialog id="expenseDialog">
+    <form id="expenseEditForm">
+      <div class="dialog-head"><div><p class="eyebrow ink">Détail</p><h2>Modifier la dépense</h2></div><button type="button" class="icon-btn close-dialog" data-dialog="expenseDialog">×</button></div>
+      <input id="editId" type="hidden" />
+      <div class="form-grid">
+        <label>Date<input id="editDate" type="date" required /></label>
+        <label>Montant (€)<input id="editAmount" type="number" step="0.01" min="0.01" required /></label>
+        <label class="span2">Intitulé<input id="editMerchant" type="text" required /></label>
+        <label>Catégorie<select id="editCategory"></select></label>
+        <label>Payé par<select id="editPayer"><option value="yoni">Yoni</option><option value="parents">Parents</option></select></label>
+        <label>Nature<select id="editNature"><option value="courante">Courante</option><option value="exceptionnelle">Exceptionnelle / installation</option></select></label>
+        <label class="span2">Commentaire<input id="editNote" type="text" /></label>
+      </div>
+      <div class="dialog-actions between"><button type="button" class="danger" id="deleteExpense">Supprimer</button><div><button type="button" class="ghost close-dialog" data-dialog="expenseDialog">Annuler</button> <button type="submit" class="primary">Enregistrer</button></div></div>
+    </form>
+  </dialog>
+
+  <script src="app.js"></script>
 </body>
 </html>
