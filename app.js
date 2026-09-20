@@ -23,6 +23,8 @@ let expenses = loadExpenses();
 let recurring = JSON.parse(localStorage.getItem('dy_recurring') || '[]');
 let batch = [];
 let batchDefaultPayer = 'yoni';
+let messages = JSON.parse(localStorage.getItem('dy_messages') || '[]');
+let photoMeta = JSON.parse(localStorage.getItem('dy_photo_meta') || '[]');
 
 function loadExpenses(){
   const raw = JSON.parse(localStorage.getItem('dy_expenses') || localStorage.getItem('dd_expenses') || 'null');
@@ -42,7 +44,10 @@ function uid(){return `${Date.now()}_${Math.random().toString(36).slice(2,8)}`}
 function saveAll(){
   localStorage.setItem('dy_expenses',JSON.stringify(expenses));
   localStorage.setItem('dy_recurring',JSON.stringify(recurring));
+  localStorage.setItem('dy_messages',JSON.stringify(messages));
+  localStorage.setItem('dy_photo_meta',JSON.stringify(photoMeta));
   render();
+  renderSocial();
 }
 function parseDate(d){return new Date(`${d}T12:00:00`)}
 function todayISO(){return new Date().toLocaleDateString('sv-SE')}
@@ -64,6 +69,19 @@ function catIcon(c){return CATEGORIES[c]||'🧾'}
 function escapeHtml(s=''){return String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
 function sameExpense(a,b){return a.date===b.date && Math.abs(Number(a.amount)-Number(b.amount))<0.01 && norm(a.merchant)===norm(b.merchant)}
 function norm(s=''){return s.toLowerCase().replace(/[^a-z0-9à-ÿ]/g,'').slice(0,24)}
+function profileName(p){return p==='yoni'?'Yoni':p==='sabrina'?'Sabrina':'Florent'}
+function academicRangeLabel(year){const y=Number(year.split('/')[0]);return `Du 1er septembre ${y} au 31 août ${y+1}`}
+function photoKey(profile,date=todayISO()){return `${profile}_${date}`}
+function openPhotoDB(){return new Promise((resolve,reject)=>{const req=indexedDB.open('depenses_yoni_media',1);req.onupgradeneeded=()=>{if(!req.result.objectStoreNames.contains('photos'))req.result.createObjectStore('photos')};req.onsuccess=()=>resolve(req.result);req.onerror=()=>reject(req.error)})}
+async function putDailyPhoto(profile,file){const data=await compressDailyPhoto(file);const db=await openPhotoDB();await new Promise((resolve,reject)=>{const tx=db.transaction('photos','readwrite');tx.objectStore('photos').put(data,photoKey(profile));tx.oncomplete=resolve;tx.onerror=()=>reject(tx.error)});if(!photoMeta.some(x=>x.profile===profile&&x.date===todayISO()))photoMeta.push({profile,date:todayISO(),kudos:[]});localStorage.setItem('dy_photo_meta',JSON.stringify(photoMeta));return data}
+async function getDailyPhoto(profile,date=todayISO()){try{const db=await openPhotoDB();return await new Promise((resolve,reject)=>{const tx=db.transaction('photos','readonly');const req=tx.objectStore('photos').get(photoKey(profile,date));req.onsuccess=()=>resolve(req.result||'');req.onerror=()=>reject(req.error)})}catch(e){return ''}}
+async function compressDailyPhoto(file){return new Promise(resolve=>{const img=new Image(),url=URL.createObjectURL(file);img.onload=()=>{const scale=Math.min(1,900/Math.max(img.width,img.height));const c=document.createElement('canvas');c.width=Math.round(img.width*scale);c.height=Math.round(img.height*scale);c.getContext('2d').drawImage(img,0,0,c.width,c.height);URL.revokeObjectURL(url);resolve(c.toDataURL('image/jpeg',.72))};img.onerror=()=>resolve('');img.src=url})}
+function streakFor(profile){const dates=new Set(photoMeta.filter(x=>x.profile===profile).map(x=>x.date));let d=parseDate(todayISO());let n=0;while(dates.has(d.toISOString().slice(0,10))){n++;d.setDate(d.getDate()-1)}return n}
+function toggleKudo(profile,date,viewer){let m=photoMeta.find(x=>x.profile===profile&&x.date===date);if(!m){m={profile,date,kudos:[]};photoMeta.push(m)}m.kudos=m.kudos||[];m.kudos=m.kudos.includes(viewer)?m.kudos.filter(x=>x!==viewer):[...m.kudos,viewer];localStorage.setItem('dy_photo_meta',JSON.stringify(photoMeta));renderSocial()}
+function addMessage(from,text){messages.push({id:uid(),from,text:text.trim(),ts:new Date().toISOString()});messages=messages.slice(-100);localStorage.setItem('dy_messages',JSON.stringify(messages));renderMessages()}
+function renderMessages(){const html=messages.slice(-30).map(m=>`<div class="message ${m.from==='yoni'?'from-yoni':'from-parent'}"><strong>${escapeHtml(profileName(m.from))}</strong><span>${escapeHtml(m.text)}</span><small>${new Date(m.ts).toLocaleString('fr-FR',{day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit'})}</small></div>`).join('')||'<p class="empty">Aucun message pour le moment.</p>';if($('#studentMessages'))$('#studentMessages').innerHTML=html;if($('#parentMessages'))$('#parentMessages').innerHTML=html;['studentMessages','parentMessages'].forEach(id=>{const el=$(`#${id}`);if(el)el.scrollTop=el.scrollHeight})}
+async function renderPhotoCard(target,profile,viewer){const el=$(target);if(!el)return;const data=await getDailyPhoto(profile);const meta=photoMeta.find(x=>x.profile===profile&&x.date===todayISO());const kudos=meta?.kudos?.length||0;if(!data){el.innerHTML=`<div class="mini-photo empty-photo"><span>📷</span><small>${profileName(profile)} n'a pas encore ajouté sa photo.</small></div>`;return}el.innerHTML=`<div class="mini-photo"><img src="${data}" alt="Photo du jour de ${profileName(profile)}"><div class="mini-photo-foot"><strong>${profileName(profile)}</strong><button class="kudo-btn ${meta?.kudos?.includes(viewer)?'active':''}" data-kudo-profile="${profile}" data-kudo-viewer="${viewer}">🔥 ${kudos}</button></div></div>`;el.querySelector('[data-kudo-profile]')?.addEventListener('click',e=>toggleKudo(e.currentTarget.dataset.kudoProfile,todayISO(),e.currentTarget.dataset.kudoViewer))}
+async function renderSocial(){if(!$('#studentView'))return;$('#studentStreak').textContent=streakFor('yoni');const y=await getDailyPhoto('yoni');$('#yoniPhotoSlot').innerHTML=y?`<img src="${y}" alt="Ma photo du jour">`:'<span>📷</span><small>Photo du jour</small>';$('#yoniPhotoStatus').textContent=y?'Ajoutée aujourd\'hui':'Pas encore';const pp=$('#parentProfileSelect')?.value||'sabrina';$('#parentStreak').textContent=streakFor(pp);const pd=await getDailyPhoto(pp);$('#parentPhotoSlot').innerHTML=pd?`<img src="${pd}" alt="Ma photo du jour">`:'<span>📷</span><small>Photo du jour</small>';$('#parentPhotoStatus').textContent=pd?'Ajoutée aujourd\'hui':'Pas encore';$('#studentParentPhotos').innerHTML='<div id="studentSabrinaPhoto"></div><div id="studentFlorentPhoto"></div>';await renderPhotoCard('#studentSabrinaPhoto','sabrina','yoni');await renderPhotoCard('#studentFlorentPhoto','florent','yoni');$('#parentYoniPhoto').innerHTML='<div id="parentYoniPhotoInner"></div>';await renderPhotoCard('#parentYoniPhotoInner','yoni',pp);renderMessages()}
 
 function populateStaticSelects(){
   const options = Object.keys(CATEGORIES).map(c=>`<option value="${c}">${catIcon(c)} ${c}</option>`).join('');
@@ -111,6 +129,7 @@ function renderStudent(){
   const yearList=expenses.filter(x=>inAcademicYear(x,year));
   const ownYear=yearList.filter(x=>x.payer==='yoni');
   const parentYear=yearList.filter(x=>x.payer==='parents');
+  $('#studentYearLabel').textContent=year; $('#studentAnnualRange').textContent=academicRangeLabel(year);
   $('#studentAnnualGlobal').textContent=EUR.format(total(yearList));
   $('#studentAnnualSplit').textContent=`${EUR.format(total(ownYear))} Yoni · ${EUR.format(total(parentYear))} parents`;
 
@@ -138,6 +157,7 @@ function renderParent(){
   const year=$('#parentYearSelect').value || academicYearForDate(todayISO());
   const yearList=expenses.filter(x=>inAcademicYear(x,year));
   const ownYear=yearList.filter(x=>x.payer==='yoni'), parentYear=yearList.filter(x=>x.payer==='parents');
+  $('#parentYearLabel').textContent=year; $('#parentAnnualRange').textContent=academicRangeLabel(year);
   $('#parentAnnualGlobal').textContent=EUR.format(total(yearList));
   $('#parentAnnualSplit').textContent=`${EUR.format(total(ownYear))} Yoni · ${EUR.format(total(parentYear))} parents`;
   const curMonth=monthKey(todayISO());
@@ -203,8 +223,8 @@ function openExpense(id){
   $('#expenseDialog').showModal();
 }
 
-function openManual(){
-  $('#manualDate').value=todayISO();$('#manualAmount').value='';$('#manualMerchant').value='';$('#manualCategory').value='Transport';$('#manualPayer').value='parents';$('#manualNature').value='courante';$('#manualNote').value='';$('#manualDialog').showModal();
+function openManual(payer='parents'){
+  $('#manualWho').textContent=payer==='yoni'?'Yoni':'Parents';$('#manualDate').value=todayISO();$('#manualAmount').value='';$('#manualMerchant').value='';$('#manualCategory').value='Hébergement';$('#manualPayer').value=payer;$('#manualNature').value='courante';$('#manualNote').value='';$('#manualDialog').showModal();
 }
 function openRecurring(){
   $('#recurringMerchant').value='Loyer + charges';$('#recurringAmount').value='';$('#recurringCategory').value='Hébergement';$('#recurringStart').value=monthKey(todayISO());$('#recurringDay').value=1;$('#recurringEnd').value='';$('#recurringDialog').showModal();
@@ -287,7 +307,13 @@ $('#studentSingleBtn').onclick=()=>$('#studentSingleInput').click(); $('#student
 $('#studentSingleInput').addEventListener('change',e=>startBatch(e.target.files,'yoni').finally(()=>e.target.value=''));
 $('#studentMultiInput').addEventListener('change',e=>startBatch(e.target.files,'yoni').finally(()=>e.target.value=''));
 $('#parentMultiInput').addEventListener('change',e=>startBatch(e.target.files,'parents').finally(()=>e.target.value=''));
-$('#parentManualBtn').onclick=openManual; $('#parentRecurringBtn').onclick=openRecurring;
+$('#parentManualBtn').onclick=()=>openManual('parents'); $('#studentManualBtn').onclick=()=>openManual('yoni'); $('#parentRecurringBtn').onclick=openRecurring;
+$('#yoniPhotoBtn').onclick=()=>$('#yoniPhotoInput').click(); $('#parentPhotoBtn').onclick=()=>$('#parentPhotoInput').click();
+$('#yoniPhotoInput').addEventListener('change',async e=>{const f=e.target.files?.[0];if(f){await putDailyPhoto('yoni',f);renderSocial()}e.target.value=''});
+$('#parentPhotoInput').addEventListener('change',async e=>{const f=e.target.files?.[0],p=$('#parentProfileSelect').value;if(f){await putDailyPhoto(p,f);renderSocial()}e.target.value=''});
+$('#parentProfileSelect').addEventListener('change',renderSocial);
+$('#studentMessageForm').addEventListener('submit',e=>{e.preventDefault();const v=$('#studentMessageInput');if(v.value.trim()){addMessage('yoni',v.value);v.value=''}});
+$('#parentMessageForm').addEventListener('submit',e=>{e.preventDefault();const v=$('#parentMessageInput');if(v.value.trim()){addMessage($('#parentProfileSelect').value,v.value);v.value=''}});
 $$('.close-dialog').forEach(b=>b.onclick=()=>document.getElementById(b.dataset.dialog).close());
 $('#manualForm').addEventListener('submit',e=>{e.preventDefault();expenses.push({id:uid(),date:$('#manualDate').value,merchant:$('#manualMerchant').value.trim(),amount:Number($('#manualAmount').value),category:$('#manualCategory').value,payer:$('#manualPayer').value,nature:$('#manualNature').value,note:$('#manualNote').value.trim(),source:'manual'});$('#manualDialog').close();saveAll()});
 $('#recurringForm').addEventListener('submit',e=>{e.preventDefault();recurring.push({id:uid(),merchant:$('#recurringMerchant').value.trim(),amount:Number($('#recurringAmount').value),category:$('#recurringCategory').value,start:$('#recurringStart').value,end:$('#recurringEnd').value,day:Number($('#recurringDay').value||1),active:true});$('#recurringDialog').close();ensureRecurringEntries();saveAll()});
@@ -298,3 +324,4 @@ $('#deleteExpense').onclick=()=>{const id=$('#editId').value;if(confirm('Supprim
 
 if('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(()=>{});
 render();
+renderSocial();

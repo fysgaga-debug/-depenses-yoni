@@ -36,8 +36,9 @@
             <select id="studentYearSelect" class="year-select"></select>
           </div>
           <div class="annual-total">
-            <span>Coût global de l'année</span>
+            <span>Total année scolaire <b id="studentYearLabel">2026/2027</b></span>
             <strong id="studentAnnualGlobal">0,00 €</strong>
+            <small id="studentAnnualRange">Du 1er septembre au 31 août</small>
             <small id="studentAnnualSplit">0 € Yoni · 0 € parents</small>
           </div>
           <div class="metrics student-metrics">
@@ -50,12 +51,35 @@
             <strong id="studentMonthGlobal">0,00 €</strong>
             <small id="studentMonthParents">dont 0,00 € pris en charge par les parents</small>
           </div>
-          <div class="action-grid two">
-            <button id="studentSingleBtn" class="primary">📷 Ajouter un ticket</button>
-            <button id="studentMultiBtn" class="secondary">🗂️ Importer plusieurs</button>
+          <div class="action-grid three">
+            <button id="studentSingleBtn" class="primary">📷 Ticket</button>
+            <button id="studentMultiBtn" class="secondary">🗂️ Plusieurs</button>
+            <button id="studentManualBtn" class="secondary">✍️ Saisie manuelle</button>
           </div>
           <input id="studentSingleInput" type="file" accept="image/*" capture="environment" hidden />
           <input id="studentMultiInput" type="file" accept="image/*" multiple hidden />
+        </section>
+
+        <section class="card social-card">
+          <div class="section-title"><div><p class="eyebrow ink">Vie quotidienne</p><h2>Photo du jour & flammes</h2></div><div class="streak-pill">🔥 <strong id="studentStreak">0</strong></div></div>
+          <div class="daily-photo-grid">
+            <article class="daily-photo own-photo">
+              <div class="photo-head"><strong>Ma photo</strong><span id="yoniPhotoStatus">Pas encore</span></div>
+              <div id="yoniPhotoSlot" class="photo-slot"><span>📷</span><small>Photo du jour</small></div>
+              <button id="yoniPhotoBtn" class="secondary full">Ajouter / remplacer</button>
+              <input id="yoniPhotoInput" type="file" accept="image/*" capture="environment" hidden />
+            </article>
+            <article class="daily-photo">
+              <div class="photo-head"><strong>Photos des parents</strong><span>Aujourd'hui</span></div>
+              <div id="studentParentPhotos" class="parent-photo-list"></div>
+            </article>
+          </div>
+        </section>
+
+        <section class="card chat-card">
+          <div class="section-title"><div><p class="eyebrow ink">Famille</p><h2>Messages</h2></div></div>
+          <div id="studentMessages" class="messages"></div>
+          <form id="studentMessageForm" class="message-form"><input id="studentMessageInput" maxlength="240" placeholder="Écrire un message à mes parents…" required><button class="primary" type="submit">Envoyer</button></form>
         </section>
 
         <section class="card">
@@ -87,8 +111,9 @@
             <select id="parentYearSelect" class="year-select"></select>
           </div>
           <div class="annual-total">
-            <span>Coût global de l'année</span>
+            <span>Total année scolaire <b id="parentYearLabel">2026/2027</b></span>
             <strong id="parentAnnualGlobal">0,00 €</strong>
+            <small id="parentAnnualRange">Du 1er septembre au 31 août</small>
             <small id="parentAnnualSplit">0 € Yoni · 0 € parents</small>
           </div>
           <div class="metrics parent-metrics">
@@ -97,11 +122,26 @@
             <article><span>Payé par parents</span><strong id="parentMonthParents">0,00 €</strong></article>
           </div>
           <div class="action-grid three">
-            <button id="parentManualBtn" class="primary">＋ Dépense</button>
+            <button id="parentManualBtn" class="primary">＋ Saisie manuelle</button>
             <button id="parentMultiBtn" class="secondary">🗂️ Tickets</button>
             <button id="parentRecurringBtn" class="secondary">↻ Récurrente</button>
           </div>
           <input id="parentMultiInput" type="file" accept="image/*" multiple hidden />
+        </section>
+
+        <section class="card social-card">
+          <div class="section-title"><div><p class="eyebrow ink">Lien famille</p><h2>Photo du jour & flammes</h2></div><div class="streak-pill">🔥 <strong id="parentStreak">0</strong></div></div>
+          <div class="profile-switch"><label>Je suis<select id="parentProfileSelect"><option value="sabrina">Sabrina</option><option value="florent">Florent</option></select></label></div>
+          <div class="daily-photo-grid">
+            <article class="daily-photo own-photo"><div class="photo-head"><strong>Ma photo</strong><span id="parentPhotoStatus">Pas encore</span></div><div id="parentPhotoSlot" class="photo-slot"><span>📷</span><small>Photo du jour</small></div><button id="parentPhotoBtn" class="secondary full">Ajouter / remplacer</button><input id="parentPhotoInput" type="file" accept="image/*" capture="environment" hidden></article>
+            <article class="daily-photo"><div class="photo-head"><strong>Photo de Yoni</strong><span>Aujourd'hui</span></div><div id="parentYoniPhoto" class="parent-photo-list"></div></article>
+          </div>
+        </section>
+
+        <section class="card chat-card">
+          <div class="section-title"><div><p class="eyebrow ink">Famille</p><h2>Messages</h2></div></div>
+          <div id="parentMessages" class="messages"></div>
+          <form id="parentMessageForm" class="message-form"><input id="parentMessageInput" maxlength="240" placeholder="Écrire un message à Yoni…" required><button class="primary" type="submit">Envoyer</button></form>
         </section>
 
         <section class="card">
@@ -136,7 +176,7 @@
 
   <dialog id="manualDialog">
     <form id="manualForm">
-      <div class="dialog-head"><div><p class="eyebrow ink">Parents</p><h2>Ajouter une dépense</h2></div><button type="button" class="icon-btn close-dialog" data-dialog="manualDialog">×</button></div>
+      <div class="dialog-head"><div><p class="eyebrow ink" id="manualWho">Parents</p><h2>Ajouter une dépense manuellement</h2></div><button type="button" class="icon-btn close-dialog" data-dialog="manualDialog">×</button></div>
       <div class="form-grid">
         <label>Date<input id="manualDate" type="date" required /></label>
         <label>Montant (€)<input id="manualAmount" type="number" step="0.01" min="0.01" required /></label>

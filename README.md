@@ -1,29 +1,15 @@
-# Dépenses Yoni — V2
+# Dépenses Yoni — V3
 
-Application PWA mobile de suivi du coût réel de la vie étudiante.
+Application PWA mobile pour le suivi du coût réel d’une année scolaire étudiante.
 
-## Nouveautés V2
-- Deux espaces : **Yoni** et **Parents**.
-- Yoni voit ses dépenses quotidiennes / hebdomadaires et aussi le **coût global payé par lui + ses parents**.
-- Total global en haut pour l'**année universitaire septembre → août**.
-- Saisie manuelle par les parents de dépenses anciennes ou actuelles.
-- Dépenses mensuelles récurrentes, par exemple **loyer + charges**.
-- Import d'**une ou plusieurs photos de tickets** à la fois.
-- Analyse OCR locale des tickets avec proposition de date, commerce, montant et catégorie.
-- Validation obligatoire avant enregistrement.
-- Détection de doublons probables lors d'un import multiple.
-- Classification commune : **Transport, Hébergement, Études, Alimentation, Frais courants**.
-- Nature séparée : **courante** ou **exceptionnelle / installation** afin qu'un achat IKEA reste en Hébergement sans fausser la lecture des charges ordinaires.
-- Filtres par payeur et catégorie.
-- Vue mensuelle et annuelle.
+## Nouveautés V3
+- total global explicite par année scolaire, du 1er septembre au 31 août ;
+- saisie manuelle d’une dépense sans photo (date, montant, intitulé, catégorie, payeur, nature) ;
+- photo du jour pour Yoni, Sabrina et Florent ;
+- compteur de flammes basé sur les jours consécutifs avec une photo ;
+- kudos/flammes sur les photos du jour ;
+- messages entre Yoni et ses parents ;
+- conservation des fonctions V2 : import intelligent de tickets, import multiple, catégories, dépenses récurrentes, loyer/charges, historique et statistiques.
 
 ## Important
-Cette version fonctionne sans serveur : les données sont stockées dans le navigateur de l'appareil (`localStorage`). Les appareils ne sont donc **pas encore synchronisés entre eux**.
-
-Pour une version réellement familiale sur les trois téléphones avec connexion par numéro de téléphone, il faudra connecter l'application à une base sécurisée (par exemple Supabase) et à un stockage des justificatifs.
-
-## Installation GitHub Pages
-1. Envoyer tous les fichiers de ce dossier à la racine du dépôt GitHub.
-2. `Settings > Pages > Deploy from a branch > main > /(root)`.
-3. Ouvrir le lien GitHub Pages dans Safari.
-4. `Partager > Sur l'écran d'accueil`.
+Cette version GitHub Pages conserve les données dans le navigateur de l’appareil (localStorage + IndexedDB). Pour que photos, messages et dépenses se synchronisent réellement entre les trois téléphones, il faudra connecter l’application à une base partagée (par exemple Supabase).
